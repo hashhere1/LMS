@@ -12,7 +12,7 @@ class Course(models.Model):
     teachers = models.ManyToManyField(User, limit_choices_to={"role": User.ROLE_TEACHER}, blank=True, related_name='courses_teaching')
 
     def __str__(self):
-        return f"{self.course_code}: {self.title}"
+        return f"Course Code: {self.course_code}: Course Title {self.title}"
 
 
 class Enrollment(models.Model):
@@ -33,5 +33,5 @@ class Enrollment(models.Model):
         unique_together = ['student', 'course']
 
     def __str__(self):
-        return f"{self.student.username}: {self.course.course_code}"
+        return f"Username: {self.student.username}: Course code: {self.course.course_code}"
 
