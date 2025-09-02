@@ -32,3 +32,11 @@ class IsStudentReadOnly(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return request.user.role in [request.user.ROLE_STUDENT, request.user.ROLE_TEACHER, request.user.ROLE_ADMIN]
         return request.user.role in [request.user.ROLE_TEACHER, request.user.ROLE_ADMIN]
+
+class CanBrowseCourse(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if view.action in ["list", "retrieve", "browse"]:
+            return True
+        return request.user and request.user.is_authenticated
+
+
