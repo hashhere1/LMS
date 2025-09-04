@@ -1,13 +1,15 @@
 from django.shortcuts import render
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.viewsets import ModelViewSet
 from rest_framework import permissions, status
 from rest_framework.response import Response
 
 from core.models import User
-from .models import Course, Enrollment
-from .serializer import CourseSerializer, EnrollmentSerializer, PublicCourseSerializer
-from .permissions import IsCourseTeacherOrAdmin, IsTeacherOrAdmin, IsAdminOnly, IsStudentReadOnly, CanBrowseCourse
+from .models import Course, Enrollment, CourseSection, Content
+from .serializer import CourseSerializer, EnrollmentSerializer, PublicCourseSerializer, CourseSectionSerializer, \
+    ContentSerializer, ContentDetailSerializer, EnrollmentCreateSerializer
+from .permissions import IsCourseTeacherOrAdmin, IsTeacherOrAdmin, CanBrowseCourse, CourseSectionPermission, IsContentCourseTeacherOrAdmin
 
 
 class CourseViewSet(ModelViewSet):
@@ -78,6 +80,7 @@ class CourseViewSet(ModelViewSet):
             'course': CourseSerializer(course, context={'request': request}).data
         }, status=status.HTTP_200_OK)
 
+
     def _add_teachers(self, course, request):
         """Helper method to add teachers"""
         teacher_ids = request.data.get('teacher_ids', [])
@@ -92,6 +95,7 @@ class CourseViewSet(ModelViewSet):
             'status': f'Added {added_count} teachers to course',
             'added_teachers': [{'id': t.id, 'name': t.get_full_name()} for t in teachers]
         })
+
 
     def _remove_teacher(self, course, request):
         """Helper method to remove a teacher"""
@@ -123,21 +127,24 @@ class EnrollmentViewSet(ModelViewSet):
     serializer_class = EnrollmentSerializer
     permission_classes = [IsTeacherOrAdmin]
 
+    def get_serializer_class(self):
+        if self.action == 'enroll':
+            return EnrollmentCreateSerializer
+        return super().get_serializer_class()
+
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def enroll(self, request):
+        serializer = EnrollmentCreateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
         student = request.user
+        course_id = serializer.validated_data['course_id']
 
         if student.role != User.ROLE_STUDENT:
             return Response(
                 {'error': 'Only students can enroll in courses'},
                 status=status.HTTP_403_FORBIDDEN
-            )
-
-        course_id = request.data.get('course_id')
-        if not course_id:
-            return Response(
-                {'error': 'course_id is required'},
-                status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
@@ -161,10 +168,10 @@ class EnrollmentViewSet(ModelViewSet):
                 status=Enrollment.ACTIVE_STATUS
             )
 
-            serializer = EnrollmentSerializer(enrollment)
+            response_serializer = EnrollmentSerializer(enrollment)
             return Response({
                 'message': 'Successfully enrolled in course',
-                'enrollment': serializer.data
+                'enrollment': response_serializer.data
             }, status=status.HTTP_201_CREATED)
 
         except Course.DoesNotExist:
@@ -172,3 +179,54 @@ class EnrollmentViewSet(ModelViewSet):
                 {'error': 'Course not found'},
                 status=status.HTTP_404_NOT_FOUND
             )
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def drop(self, request, pk=None):
+        enrollment = self.get_object()
+        student = request.user
+
+        if enrollment.student != student:
+            return Response(
+                {'error': 'You can only drop your own enrollments'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        enrollment.status = Enrollment.DROPPED_STATUS
+        enrollment.save()
+
+        return Response({
+            'message': 'Successfully dropped the course',
+            'enrollment': EnrollmentSerializer(enrollment).data
+        })
+
+
+class CourseSectionViewSet(ModelViewSet):
+    serializer_class = CourseSectionSerializer
+    permission_classes = [CourseSectionPermission]
+
+    def get_queryset(self):
+        course_id = self.kwargs.get('course_pk')
+        return CourseSection.objects.filter(course_id=course_id)
+
+    def perform_create(self, serializer):
+        course_id = self.kwargs.get('course_pk')
+        course = Course.objects.get(id=course_id)
+        serializer.save(course=course)
+
+class ContentViewSet(ModelViewSet):
+    serializer_class = ContentSerializer
+    permission_classes = [IsContentCourseTeacherOrAdmin]
+
+    def get_queryset(self):
+        section_id = self.kwargs.get('section_pk')
+        return Content.objects.filter(section_id=section_id)
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return ContentDetailSerializer
+        return ContentSerializer
+
+    def perform_create(self, serializer):
+        section_id = self.kwargs.get('section_pk')
+        section = CourseSection.objects.get(id=section_id)
+        serializer.save(section=section)
