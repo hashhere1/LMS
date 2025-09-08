@@ -8,6 +8,10 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -15,11 +19,21 @@ const Login = () => {
 
     try {
       const res = await authAPI.login(formData);
+
+      // Save tokens
       localStorage.setItem("access_token", res.data.access);
       localStorage.setItem("refresh_token", res.data.refresh);
+
+      // Redirect to dashboard
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.detail || "Login failed.");
+      const data = err.response?.data || {};
+      let message =
+        data.detail ||
+        data.non_field_errors?.[0] ||
+        Object.values(data)[0]?.[0] ||
+        "Login failed. Please try again.";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -31,18 +45,22 @@ const Login = () => {
         <h2 className="text-2xl font-bold text-center mb-4">Login</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
-            placeholder="Username"
+            name="username"
+            placeholder="Username or Email"
             value={formData.username}
-            onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+            onChange={handleChange}
             required
+            disabled={loading}
             className="w-full border p-2 rounded"
           />
           <input
+            name="password"
             placeholder="Password"
             type="password"
             value={formData.password}
-            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            onChange={handleChange}
             required
+            disabled={loading}
             className="w-full border p-2 rounded"
           />
           <button

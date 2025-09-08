@@ -6,39 +6,23 @@ import CourseBrowser from './components/student/CourseBrowser';
 import MyEnrollments from './components/student/MyEnrollments';
 import TeacherDashboard from './components/teacher/TeacherDashboard';
 import AdminDashboard from './components/admin/AdminDashboard';
+import ProtectedRoute from './components/ProtectedRoute';
+import StudentPortal from './components/student/StudentPortal';
+import TeacherPortal from './components/teacher/TeacherPortal';
+import AdminPortal from './components/admin/AdminPortal';
 import './App.css';
 
-// ---------------- Protected Route Component ----------------
-const ProtectedRoute = ({ children, roles }) => {
-  const token = localStorage.getItem('access_token');
-  if (!token) return <Navigate to="/login" />;
-
-  if (!roles || roles.length === 0) return children;
-
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    if (!roles.includes(payload.role)) return <Navigate to="/dashboard" />;
-  } catch (error) {
-    return <Navigate to="/login" />;
-  }
-
-  return children;
-};
-
-// ---------------- Main App ----------------
 function App() {
   const isAuthenticated = !!localStorage.getItem('access_token');
 
   return (
     <Router>
       <Routes>
-        {/* Public Routes */}
         <Route
           path="/login"
           element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
         />
 
-        {/* Student Routes */}
         <Route
           path="/dashboard"
           element={
@@ -63,8 +47,6 @@ function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* Teacher Routes */}
         <Route
           path="/teacher-dashboard"
           element={
@@ -73,8 +55,6 @@ function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* Admin Routes */}
         <Route
           path="/admin-dashboard"
           element={
@@ -83,8 +63,31 @@ function App() {
             </ProtectedRoute>
           }
         />
+          <Route
+          path="/student-portal"
+          element={
+            <ProtectedRoute roles={['S']}>
+              <StudentPortal />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/teacher-portal"
+          element={
+            <ProtectedRoute roles={['T', 'A']}>
+              <TeacherPortal />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin-portal"
+          element={
+            <ProtectedRoute roles={['A']}>
+              <AdminPortal />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* Default Route */}
         <Route path="*" element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} />} />
       </Routes>
     </Router>
