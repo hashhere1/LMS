@@ -11,7 +11,7 @@ const MyCourses = ({ role }) => {
     setLoading(true);
     try {
       let res;
-      if(role==='student') res = await coursesAPI.myEnrollments();
+      if(role==='student') res = await coursesAPI.getEnrollments();
       else if(role==='teacher') res = await coursesAPI.myTeachingCourses();
       else if(role==='admin') res = await coursesAPI.allCourses();
       setCourses(res.data);

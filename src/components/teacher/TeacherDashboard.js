@@ -10,7 +10,7 @@ const TeacherDashboard = () => {
   useEffect(()=>{ load(); }, []);
 
   const load = async () => {
-    try{ const res = await coursesAPI.myTeachingCourses(); setCourses(res.data); }
+    try{ const res = await coursesAPI.listCourses(); setCourses(res.data); }
     catch(err){ console.error(err); }
     finally{ setLoading(false); }
   };
